@@ -652,4 +652,247 @@ private fun DesignPreview(
 private fun CollectionPage(saved: Int) {
     Column(
         Modifier
-      
+            .fillMaxSize()
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "KOLEKSI DESAIN",
+            color = Color.White,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Panel)
+                .padding(20.dp)
+        ) {
+            Column {
+                Text(
+                    "Desain tersimpan pada sesi ini",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+                Text(
+                    "$saved",
+                    color = Red,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Text(
+                    "File PNG disimpan di Galeri perangkat.",
+                    color = Muted,
+                    fontSize = 11.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProPage() {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "NURIX PRO",
+            color = Color.White,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Black
+        )
+
+        Text(
+            "Buka kreativitas tanpa batas.",
+            color = Muted
+        )
+
+        listOf(
+            "Template premium eksklusif",
+            "Export resolusi tinggi",
+            "Koleksi desain lebih banyak",
+            "Studio desain tambahan"
+        ).forEach {
+            Text(
+                "✓  $it",
+                color = Color.White,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Panel)
+                    .padding(14.dp)
+            )
+        }
+
+        Text(
+            "Paket PRO dan pembayaran belum diaktifkan pada versi awal.",
+            color = Muted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+private fun exportDesign(
+    context: android.content.Context,
+    template: DesignTemplate,
+    shop: String,
+    phone: String,
+    instagram: String,
+    qr: Bitmap?
+): Boolean {
+    val bitmap = Bitmap.createBitmap(
+        1200,
+        1500,
+        Bitmap.Config.ARGB_8888
+    )
+
+    return try {
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        paint.color = template.color
+        canvas.drawRect(0f, 0f, 1200f, 1500f, paint)
+
+        paint.color = template.accent
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 10f
+
+        canvas.drawRoundRect(
+            RectF(28f, 28f, 1172f, 1472f),
+            48f,
+            48f,
+            paint
+        )
+
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = android.graphics.Typeface.create(
+            "sans-serif-black",
+            android.graphics.Typeface.BOLD
+        )
+
+        paint.color = template.accent
+        paint.textSize = 92f
+        canvas.drawText("NURIX QRIS", 600f, 175f, paint)
+
+        paint.color = if (template.name == "CLEAN WHITE") {
+            AColor.DKGRAY
+        } else {
+            AColor.WHITE
+        }
+
+        paint.textSize = 64f
+        canvas.drawText(
+            shop.ifBlank { "NAMA TOKO" }.uppercase().take(22),
+            600f,
+            300f,
+            paint
+        )
+
+        val left = 200f
+        val top = 430f
+        val size = 800f
+
+        paint.color = AColor.WHITE
+
+        canvas.drawRoundRect(
+            RectF(left, top, left + size, top + size),
+            35f,
+            35f,
+            paint
+        )
+
+        if (qr != null) {
+            val scale = minOf(
+                (size - 55f) / qr.width,
+                (size - 55f) / qr.height
+            )
+
+            val dw = qr.width * scale
+            val dh = qr.height * scale
+
+            canvas.drawBitmap(
+                qr,
+                null,
+                RectF(
+                    left + (size - dw) / 2,
+                    top + (size - dh) / 2,
+                    left + (size + dw) / 2,
+                    top + (size + dh) / 2
+                ),
+                Paint(
+                    Paint.ANTI_ALIAS_FLAG or
+                        Paint.FILTER_BITMAP_FLAG
+                )
+            )
+        } else {
+            paint.color = AColor.DKGRAY
+            paint.textSize = 64f
+            canvas.drawText("UPLOAD QRIS", 600f, 850f, paint)
+        }
+
+        paint.color = template.accent
+        paint.textSize = 48f
+        canvas.drawText(
+            "SCAN • BAYAR • SELESAI",
+            600f,
+            1330f,
+            paint
+        )
+
+        paint.color = if (template.name == "CLEAN WHITE") {
+            AColor.DKGRAY
+        } else {
+            AColor.WHITE
+        }
+
+        paint.textSize = 32f
+        canvas.drawText(
+            "WA $phone • IG $instagram",
+            600f,
+            1400f,
+            paint
+        )
+
+        val values = ContentValues().apply {
+            put(
+                MediaStore.Images.Media.DISPLAY_NAME,
+                "NURIX_QRIS_${System.currentTimeMillis()}.png"
+            )
+            put(
+                MediaStore.Images.Media.MIME_TYPE,
+                "image/png"
+            )
+            put(
+                MediaStore.Images.Media.RELATIVE_PATH,
+                "Pictures/NURIX QRIS"
+            )
+        }
+
+        val uri = context.contentResolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            values
+        ) ?: return false
+
+        val output = context.contentResolver.openOutputStream(uri)
+
+        val success = output?.use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        } ?: false
+
+        if (!success) {
+            context.contentResolver.delete(uri, null, null)
+        }
+
+        success
+    } catch (e: Exception) {
+        false
+    } finally {
+        bitmap.recycle()
+    }
+}
